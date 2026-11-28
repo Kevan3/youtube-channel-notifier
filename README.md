@@ -121,6 +121,9 @@ php artisan channels:rename
 # Add a note to a channel (viewable with the `list` command)
 php artisan channels:note
 
+# Only keep a channel's videos whose title contains one of the given words
+php artisan channels:include
+
 # View statistics about your channels
 php artisan other:stats
 
@@ -290,6 +293,16 @@ php artisan excluded-words:add "word"
 # Remove an excluded word
 php artisan excluded-words:remove "word"
 ```
+
+#### Include Words (per channel)
+To follow only part of a channel (e.g. one series), give it include words. New videos from that channel are skipped unless their title contains at least one of them (not case-sensitive). Excluded words still apply on top.
+
+```bash
+# Prompts for the channel and a comma-separated list of words; leave empty to clear
+php artisan channels:include "Channel Name"
+```
+
+After setting words, the command offers to delete that channel's existing videos that don't match (default: no).
 
 Each excluded word contains:
 - `word`: The term to filter by (case-sensitive matching)

@@ -37,6 +37,7 @@ class Channel extends Model
      */
     protected $casts = [
         'muted_at' => 'datetime',
+        'include_words' => 'array',
         'published_at' => 'datetime',
         'last_checked_at' => 'datetime',
     ];
@@ -83,6 +84,41 @@ class Channel extends Model
     {
         $this->muted_at = $this->isMuted() ? null : Date::now();
         $this->save();
+    }
+
+    /**
+     * Get the words a video title must contain (any one of them) to be kept.
+     *
+     * @return array<int, string>
+     */
+    public function getIncludeWords(): array
+    {
+        return array_values(array_filter(
+            (array) ($this->include_words ?? []),
+            fn (mixed $word): bool => is_string($word) && trim($word) !== '',
+        ));
+    }
+
+    /**
+     * Determine if a video title passes this channel's include words.
+     *
+     * Channels without include words keep every title. Matching is case-insensitive.
+     */
+    public function matchesIncludeWords(string $title): bool
+    {
+        $words = $this->getIncludeWords();
+
+        if ($words === []) {
+            return true;
+        }
+
+        foreach ($words as $word) {
+            if (mb_stripos($title, $word) !== false) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

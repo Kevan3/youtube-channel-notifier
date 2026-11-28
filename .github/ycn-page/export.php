@@ -54,6 +54,7 @@ $channels = Channel::query()
         'channelId' => $channel->channel_id,
         'muted' => $channel->isMuted(),
         'note' => $channel->note,
+        'includeWords' => $channel->getIncludeWords(),
         'videoCount' => $channel->videos_count,
         'lastCheckedAt' => $channel->last_checked_at?->toIso8601String(),
     ])

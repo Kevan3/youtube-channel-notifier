@@ -47,3 +47,17 @@ it('can unmute a muted channel', function (): void {
 
     expect($channel->isMuted())->toBeFalse();
 });
+
+it('keeps every title when the channel has no include words', function (): void {
+    $channel = Channel::factory()->create(['include_words' => null]);
+
+    expect($channel->matchesIncludeWords('Anything at all'))->toBeTrue();
+});
+
+it('only matches titles containing one of the include words, ignoring case', function (): void {
+    $channel = Channel::factory()->create(['include_words' => ['Minecraft', 'hardcore']]);
+
+    expect($channel->fresh()->matchesIncludeWords('MINECRAFT Episode 4'))->toBeTrue()
+        ->and($channel->fresh()->matchesIncludeWords('Hardcore challenge'))->toBeTrue()
+        ->and($channel->fresh()->matchesIncludeWords('Cooking vlog'))->toBeFalse();
+});

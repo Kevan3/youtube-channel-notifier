@@ -346,6 +346,7 @@ function renderChannels() {
       el('div', { class: 'channel-name' }, channel.name, channel.muted ? el('span', { class: 'badge', text: 'muted' }) : null),
       el('div', { class: 'muted small', text: `${unwatched.toLocaleString()} of ${channel.videoCount.toLocaleString()} videos left${last ? ` · latest ${timeAgo(last)}` : ''}` }),
       channel.note ? el('div', { class: 'channel-note muted', text: channel.note }) : null,
+      channel.includeWords?.length ? el('div', { class: 'muted small', text: `Only titles with: ${channel.includeWords.join(', ')}` }) : null,
       el('div', { class: 'channel-links' },
         el('button', { type: 'button', text: 'Show videos', onclick: () => showChannel(channel.id) }),
         CHANNEL_ID.test(channel.channelId)

@@ -58,6 +58,12 @@ class ExtractVideos
                 continue;
             }
 
+            if (! $channel->matchesIncludeWords($title)) {
+                Log::debug("Skipping video without any of the channel's include words: {$title}");
+
+                continue;
+            }
+
             $newVideos[] = $this->createVideoData($channel, $videoId, $title, $description, $publishedAt);
         }
 

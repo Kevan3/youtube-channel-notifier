@@ -197,6 +197,30 @@ describe('ExtractVideos', function (): void {
             ->and($newVideos[0]['title'])->toBe('Normal Video');
     });
 
+    it('skips videos that contain none of the channel include words', function (): void {
+        $channel = Channel::factory()->create(['include_words' => ['minecraft']]);
+
+        $rssXml = <<<'XML'
+        <feed>
+            <entry>
+                <id>yt:video:keep-me</id>
+                <title>Minecraft Hardcore #12</title>
+                <published>2025-01-01T00:00:00+00:00</published>
+            </entry>
+            <entry>
+                <id>yt:video:skip-me</id>
+                <title>Q&amp;A Stream Highlights</title>
+                <published>2025-01-01T00:00:00+00:00</published>
+            </entry>
+        </feed>
+        XML;
+
+        $newVideos = (new ExtractVideos)->execute(simplexml_load_string($rssXml), $channel);
+
+        expect($newVideos)->toHaveCount(1)
+            ->and($newVideos[0]['video_id'])->toBe('keep-me');
+    });
+
     it('returns empty array when no new videos are found', function (): void {
         $channel = Channel::factory()->create();
 
