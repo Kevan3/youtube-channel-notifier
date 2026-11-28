@@ -106,6 +106,9 @@ YouTube Channel Notifier comes with friendly commands to manage everything:
 # Add a new YouTube channel to monitor
 php artisan channels:add
 
+# Add many channels at once from a file (see "Importing Channels" below)
+php artisan channels:import channels.txt
+
 # List all your monitored channels
 php artisan channels:list
 
@@ -146,6 +149,32 @@ php artisan videos:list
 # Manually check your channels for new videos
 php artisan channels:check
 ```
+
+### Importing Channels
+
+To add many channels at once, put one channel per line in a text file:
+
+```text
+# Lines starting with # are ignored
+Cooking Show, @somecookingchannel
+@anotherchannel
+https://www.youtube.com/@yetanotherchannel
+Some Channel, UCxxxxxxxxxxxxxxxxxxxxxx
+Background Noise, @somehandle, muted
+```
+
+Each line is `Label, channel` where the channel is an @handle, a channel URL, or a channel ID. The label is optional; without one, the handle (or ID) is used, and you can change it later with `channels:rename`. Add `, muted` to the end of a line to add that channel muted.
+
+```bash
+php artisan channels:import channels.txt
+
+# Add every channel in the file as muted
+php artisan channels:import channels.txt --muted
+```
+
+Channels that already exist (same ID or label) are skipped, and a line that fails doesn't stop the rest. Each new channel gets the same initial video import as `channels:add`, without sending notifications.
+
+On GitHub Actions, run the Notifier workflow with the `import-channels` command and put the channels in the `channels` input, separated by `;` instead of new lines (e.g. `Label, @handle; @other; Quiet one, @x, muted`). Tick `muted` to add them all muted; this also works for `add-channel`.
 
 ### Finding a YouTube Channel ID Manually
 

@@ -36,6 +36,7 @@ on:
         options:
           - check
           - add-channel
+          - import-channels
           - remove-channel
           - mute-channel
           - list-channels
@@ -53,6 +54,13 @@ on:
       channel_id:
         description: Channel ID, only if automatic extraction fails (add-channel only)
         required: false
+      channels:
+        description: "Channels separated by ; e.g. Label, @handle; @other; Label 2, @x, muted (import-channels only)"
+        required: false
+      muted:
+        description: Add the channel(s) muted (add-channel / import-channels)
+        type: boolean
+        default: false
 
 # Every run reads and writes the same database, so runs must not overlap.
 # Note: GitHub keeps at most one *pending* run per group; if a manual run is
@@ -196,10 +204,17 @@ jobs:
           INPUT_NAME="$(read_input name)"
           INPUT_URL="$(read_input url)"
           INPUT_CHANNEL_ID="$(read_input channel_id)"
-          for value in "$INPUT_NAME" "$INPUT_URL" "$INPUT_CHANNEL_ID"; do
+          INPUT_CHANNELS="$(read_input channels)"
+          INPUT_MUTED="$(read_input muted)"
+          for value in "$INPUT_NAME" "$INPUT_URL" "$INPUT_CHANNEL_ID" "$INPUT_CHANNELS"; do
             if [ -n "$value" ]; then echo "::add-mask::$value"; fi
           done
-          export INPUT_NAME INPUT_URL INPUT_CHANNEL_ID
+          # Mask each imported channel on its own too, not just the whole list.
+          while IFS= read -r entry; do
+            entry="$(printf '%s' "$entry" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')"
+            if [ -n "$entry" ]; then echo "::add-mask::$entry"; fi
+          done < <(printf '%s\n' "$INPUT_CHANNELS" | tr ';' '\n')
+          export INPUT_NAME INPUT_URL INPUT_CHANNEL_ID INPUT_CHANNELS INPUT_MUTED
 
           case "$COMMAND" in
             list-*|stats) writes=false ;;
@@ -257,15 +272,30 @@ jobs:
                       exit(1);
                   }
 
+                  $muted = getenv("INPUT_MUTED") === "true";
                   $channel = App\Models\Channel::create([
                       "name" => $name,
                       "channel_id" => $id,
                       "last_checked_at" => null,
+                      "muted_at" => $muted ? now() : null,
                   ]);
-                  echo "Added \"$name\" ($id). Running initial import...\n";
+                  echo "Added \"$name\" ($id)".($muted ? " as muted" : "").". Running initial import...\n";
                   app(App\Actions\CheckForVideos::class)->execute($channel);
                   echo "Done.\n";
                 '
+                ;;
+
+              import-channels)
+                if [ -z "$INPUT_CHANNELS" ]; then
+                  echo "Provide 'channels' for import-channels."
+                  exit 1
+                fi
+                list="$RUNNER_TEMP/channels.txt"
+                printf '%s\n' "$INPUT_CHANNELS" | tr ';' '\n' > "$list"
+                mute_flag=()
+                if [ "$INPUT_MUTED" = true ]; then mute_flag=(--muted); fi
+                php artisan channels:import "$list" "${mute_flag[@]}" --no-interaction
+                rm -f "$list"
                 ;;
 
               remove-channel)
