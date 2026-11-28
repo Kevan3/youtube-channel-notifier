@@ -47,7 +47,7 @@ class IncludeWordsCommand extends Command
 
         $this->components->info($current === []
             ? "'{$channel->name}' keeps every video (no include words)."
-            : "Current include words for '{$channel->name}': ".implode(', ', $current));
+            : "Current include words for '{$channel->name}': " . implode(', ', $current));
 
         $input = text(
             label: 'Include words (comma-separated)',
@@ -65,7 +65,7 @@ class IncludeWordsCommand extends Command
             return;
         }
 
-        $this->components->success("'{$channel->name}' will now only keep videos whose title contains: ".implode(', ', $words));
+        $this->components->success("'{$channel->name}' will now only keep videos whose title contains: " . implode(', ', $words));
 
         $this->offerToRemoveExistingVideos($channel);
     }
