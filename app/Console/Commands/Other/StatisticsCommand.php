@@ -68,7 +68,7 @@ class StatisticsCommand extends Command
             $this->addTableSection($tableData, '🎬 LATEST VIDEO', [
                 'Video Title' => $latestVideo->title,
                 'Video URL' => $latestVideo->getYoutubeUrl(),
-                'Channel' => $latestVideo->channel->name ?? 'Unknown',
+                'Channel' => $latestVideo->channel->name ?? $latestVideo->author_name ?? 'Unknown',
                 'Added on' => $latestVideo->created_at->format('Y-m-d H:i:s') . ' (' . $this->humanReadableTime($latestVideo->created_at) . ')',
             ]);
         }

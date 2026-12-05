@@ -37,6 +37,7 @@ on:
           - check
           - add-channel
           - import-channels
+          - add-video
           - remove-channel
           - mute-channel
           - list-channels
@@ -56,6 +57,9 @@ on:
         required: false
       channels:
         description: "Channels separated by ; e.g. Label, @handle; @other; Label 2, @x, muted (import-channels only)"
+        required: false
+      videos:
+        description: "Video URLs or IDs separated by ; (add-video only)"
         required: false
       muted:
         description: Add the channel(s) muted (add-channel / import-channels)
@@ -201,20 +205,24 @@ jobs:
           # Inputs come from the event file rather than `env:` so their values
           # are never printed in this step's environment listing.
           read_input() { jq -r --arg k "$1" '.inputs[$k] // ""' "$GITHUB_EVENT_PATH"; }
+          # Splits a ;-separated list into trimmed, non-empty lines.
+          split_entries() {
+            printf '%s\n' "$1" | tr ';' '\n' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//' | grep -v '^$' || true
+          }
           INPUT_NAME="$(read_input name)"
           INPUT_URL="$(read_input url)"
           INPUT_CHANNEL_ID="$(read_input channel_id)"
           INPUT_CHANNELS="$(read_input channels)"
+          INPUT_VIDEOS="$(read_input videos)"
           INPUT_MUTED="$(read_input muted)"
-          for value in "$INPUT_NAME" "$INPUT_URL" "$INPUT_CHANNEL_ID" "$INPUT_CHANNELS"; do
+          for value in "$INPUT_NAME" "$INPUT_URL" "$INPUT_CHANNEL_ID" "$INPUT_CHANNELS" "$INPUT_VIDEOS"; do
             if [ -n "$value" ]; then echo "::add-mask::$value"; fi
           done
-          # Mask each imported channel on its own too, not just the whole list.
+          # Mask each ;-separated entry on its own too, not just the whole list.
           while IFS= read -r entry; do
-            entry="$(printf '%s' "$entry" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')"
-            if [ -n "$entry" ]; then echo "::add-mask::$entry"; fi
-          done < <(printf '%s\n' "$INPUT_CHANNELS" | tr ';' '\n')
-          export INPUT_NAME INPUT_URL INPUT_CHANNEL_ID INPUT_CHANNELS INPUT_MUTED
+            echo "::add-mask::$entry"
+          done < <(split_entries "$INPUT_CHANNELS"; split_entries "$INPUT_VIDEOS")
+          export INPUT_NAME INPUT_URL INPUT_CHANNEL_ID INPUT_CHANNELS INPUT_VIDEOS INPUT_MUTED
 
           case "$COMMAND" in
             list-*|stats) writes=false ;;
@@ -296,6 +304,15 @@ jobs:
                 if [ "$INPUT_MUTED" = true ]; then mute_flag=(--muted); fi
                 php artisan channels:import "$list" "${mute_flag[@]}" --no-interaction
                 rm -f "$list"
+                ;;
+
+              add-video)
+                mapfile -t entries < <(split_entries "$INPUT_VIDEOS")
+                if [ "${#entries[@]}" -eq 0 ]; then
+                  echo "Provide 'videos' for add-video."
+                  exit 1
+                fi
+                php artisan videos:add "${entries[@]}" --no-interaction
                 ;;
 
               remove-channel)
