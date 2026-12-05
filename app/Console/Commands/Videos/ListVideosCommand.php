@@ -28,7 +28,7 @@ class ListVideosCommand extends Command
             ['Title', 'Creator', 'Published', 'Notified', 'URL'],
             $videos->map(fn (Video $video): array => [
                 $video->title,
-                $video->channel->name ?? 'Unknown',
+                $video->channel->name ?? $video->author_name ?? 'Unknown',
                 Date::parse($video->published_at)->setTimezone(config('app.user_timezone'))->diffForHumans(),
                 $video->notified_at?->setTimezone(config('app.user_timezone'))->diffForHumans() ?? '—',
                 $video->getYoutubeUrl(),

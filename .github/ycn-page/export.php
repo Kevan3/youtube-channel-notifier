@@ -63,13 +63,14 @@ $channels = Channel::query()
 
 $videos = Video::query()
     ->orderByDesc('published_at')
-    ->get(['channel_id', 'video_id', 'title', 'published_at'])
+    ->get(['channel_id', 'video_id', 'title', 'published_at', 'author_name'])
+    // Videos added manually without a tracked channel also carry the uploader's name ('a').
     ->map(fn (Video $video): array => [
         'c' => $video->channel_id,
         'id' => $video->video_id,
         't' => $video->title,
         'p' => $video->published_at->toIso8601String(),
-    ])
+    ] + ($video->channel_id === null ? ['a' => $video->author_name] : []))
     ->values()
     ->all();
 

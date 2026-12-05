@@ -28,13 +28,24 @@ class ExtractVideos
      */
     public function execute(SimpleXMLElement $rssData, Channel $channel): array
     {
-        $existingVideoIds = $this->getExistingVideoIds($channel);
-        $excludedWords = ExcludedWord::getWords();
-        $newVideos = [];
-
         if (! isset($rssData->entry) || count($rssData->entry) === 0) {
             return [];
         }
+
+        $feedVideoIds = [];
+
+        foreach ($rssData->entry as $entry) {
+            $feedVideoIds[] = $this->extractVideoId($entry);
+        }
+
+        // Videos added manually without a channel belong to this channel once it
+        // shows up in its feed; adopt them so they aren't inserted a second time.
+        Video::whereNull('channel_id')->whereIn('video_id', $feedVideoIds)->update(['channel_id' => $channel->id]);
+
+        // Check every channel: video IDs are unique across the whole table.
+        $existingVideoIds = Video::whereIn('video_id', $feedVideoIds)->pluck('video_id')->toArray();
+        $excludedWords = ExcludedWord::getWords();
+        $newVideos = [];
 
         foreach ($rssData->entry as $entry) {
             $videoId = $this->extractVideoId($entry);
@@ -72,17 +83,6 @@ class ExtractVideos
         }
 
         return $newVideos;
-    }
-
-    /**
-     * Get existing video IDs for a channel.
-     *
-     * @param  Channel  $channel  The channel for which to get existing video IDs.
-     * @return array<int, string> An array of existing video IDs.
-     */
-    private function getExistingVideoIds(Channel $channel): array
-    {
-        return Video::where('channel_id', $channel->id)->pluck('video_id')->toArray();
     }
 
     /**

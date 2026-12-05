@@ -233,7 +233,11 @@ function hideToast() {
 function videoMatches(video, query, channelId, hideMuted, showRemoved) {
   const channel = channelsById.get(video.c);
   if (!showRemoved && removed.has(video.id)) return false;
-  if (channelId && String(video.c) !== channelId) return false;
+  if (channelId === 'manual') {
+    if (video.c !== null) return false;
+  } else if (channelId && String(video.c) !== channelId) {
+    return false;
+  }
   if (hideMuted && channel?.muted) return false;
   if (query && !video.t.toLowerCase().includes(query)) return false;
   return true;
@@ -312,7 +316,7 @@ function renderVideo(video, thumbs) {
       el('div', { class: 'video-text' },
         el('div', { class: 'video-title', text: video.t }),
         el('div', { class: 'video-meta' },
-          `${channel?.name ?? 'Unknown channel'} · ${timeFormat.format(published)}`,
+          `${channel?.name ?? video.a ?? 'Unknown channel'} · ${timeFormat.format(published)}`,
           channel?.muted ? el('span', { class: 'badge', text: 'muted' }) : null,
           isRemoved ? el('span', { class: 'badge', text: 'removed' }) : null,
         ),
@@ -417,6 +421,9 @@ function start(decrypted, removedState) {
   const select = $('channel-filter');
   for (const channel of data.channels) {
     select.append(el('option', { value: String(channel.id), text: channel.name }));
+  }
+  if (data.videos.some((v) => v.c === null)) {
+    select.append(el('option', { value: 'manual', text: 'Added manually' }));
   }
 
   $('count-channels').textContent = data.channels.length.toLocaleString();

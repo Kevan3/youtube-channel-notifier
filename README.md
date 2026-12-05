@@ -146,9 +146,26 @@ php artisan other:post-test
 # See all videos the notifier has discovered
 php artisan videos:list
 
+# Add videos to the list by URL or ID (see "Adding Videos Manually" below)
+php artisan videos:add https://www.youtube.com/watch?v=dQw4w9WgXcQ
+
 # Manually check your channels for new videos
 php artisan channels:check
 ```
+
+### Adding Videos Manually
+
+Add any YouTube video to the list, from a channel you track or not:
+
+```bash
+php artisan videos:add https://www.youtube.com/watch?v=dQw4w9WgXcQ https://youtu.be/dQw4w9WgXcQ dQw4w9WgXcQ
+```
+
+Accepted input is an 11-character video ID or a `youtube.com` (`/watch?v=`, `/shorts/`, `/live/`, `/embed/`, including `m.` and `music.`) or `youtu.be` link. The title comes from YouTube's oEmbed endpoint; the video's real publish date is read from its watch page, falling back to the time you added it if that fails.
+
+If the video's channel is tracked, the video is attached to that channel. Otherwise it is stored on its own with the uploader's name, and the page lists it under "Added manually" in the channel filter. Manually added videos never send notifications and ignore excluded words and include words. A video that is already stored is skipped (if you removed it on the page, turn on "Show removed" there), and one that fails doesn't stop the rest.
+
+On GitHub Actions, run the Notifier workflow with the `add-video` command and put the URLs or IDs in the `videos` input, separated by `;`.
 
 ### Importing Channels
 
