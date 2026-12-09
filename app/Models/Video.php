@@ -28,7 +28,7 @@ class Video extends Model
      */
     public $guarded = [];
 
-    public $casts = ['published_at' => 'datetime', 'notified_at' => 'datetime'];
+    public $casts = ['published_at' => 'datetime', 'notified_at' => 'datetime', 'is_short' => 'boolean'];
 
     /**
      * Get the channel that owns the video.

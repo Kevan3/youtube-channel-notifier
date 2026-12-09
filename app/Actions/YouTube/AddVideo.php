@@ -53,6 +53,7 @@ class AddVideo
             'published_at' => $publishedAt ?? Date::now(),
             'channel_id' => $channel?->id,
             'author_name' => $oembed['author_name'],
+            'is_short' => $this->isShortsUrl($urlOrId),
         ]);
     }
 
@@ -91,6 +92,17 @@ class AddVideo
         }
 
         return $candidate;
+    }
+
+    /**
+     * Check whether the input is a /shorts/ URL.
+     */
+    private function isShortsUrl(string $input): bool
+    {
+        $input = trim($input);
+        $url = preg_match('~^https?://~i', $input) === 1 ? $input : 'https://' . $input;
+
+        return str_starts_with((string) parse_url($url, PHP_URL_PATH), '/shorts/');
     }
 
     /**

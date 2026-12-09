@@ -347,3 +347,42 @@ XML;
             ->and($newVideos)->toBeEmpty();
     });
 });
+
+describe('ExtractVideos shorts', function (): void {
+    it('flags every row with is_short', function (bool $isShort): void {
+        $channel = Channel::factory()->create();
+
+        $rssData = simplexml_load_string(<<<'XML'
+        <feed>
+            <entry>
+                <id>yt:video:5ltAy1W6k-Q</id>
+                <title>New Video Title</title>
+                <published>2025-01-01T00:00:00+00:00</published>
+            </entry>
+        </feed>
+        XML);
+
+        $rows = (new ExtractVideos)->execute($rssData, $channel, $isShort);
+
+        expect($rows[0]['is_short'])->toBe($isShort);
+    })->with([true, false]);
+
+    it('defaults to not a short', function (): void {
+        $rssData = simplexml_load_string('<feed><entry><id>yt:video:5ltAy1W6k-Q</id><title>T</title><published>2025-01-01T00:00:00+00:00</published></entry></feed>');
+
+        expect((new ExtractVideos)->execute($rssData, Channel::factory()->create())[0]['is_short'])->toBeFalse();
+    });
+
+    it('sets is_short when adopting a manually added video', function (): void {
+        $channel = Channel::factory()->create();
+        Video::factory()->create(['video_id' => '5ltAy1W6k-Q', 'channel_id' => null, 'is_short' => false]);
+
+        $rssData = simplexml_load_string('<feed><entry><id>yt:video:5ltAy1W6k-Q</id><title>T</title><published>2025-01-01T00:00:00+00:00</published></entry></feed>');
+
+        (new ExtractVideos)->execute($rssData, $channel, true);
+
+        $video = Video::where('video_id', '5ltAy1W6k-Q')->first();
+        expect($video->channel_id)->toBe($channel->id)
+            ->and($video->is_short)->toBeTrue();
+    });
+});

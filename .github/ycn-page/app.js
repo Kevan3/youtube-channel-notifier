@@ -1,8 +1,9 @@
 'use strict';
 
-// Decrypted data lives only in memory. Two things are kept in this browser's
+// Decrypted data lives only in memory. Three things are kept in this browser's
 // localStorage:
-// - the thumbnail on/off preference (not sensitive), and
+// - the thumbnail on/off preference (not sensitive),
+// - the Shorts filter choice: hide, show or only (not sensitive), and
 // - the list of videos you removed, encrypted with a key derived from your
 //   passphrase. Every github.io page of the same account shares this storage,
 //   so it must never hold anything readable.
@@ -12,6 +13,8 @@ const IDLE_LOCK_MS = 30 * 60 * 1000;
 const UNDO_MS = 6000;
 const PBKDF2_ITERATIONS = 600000;
 const REMOVED_KEY = 'ycn.removed.v1';
+const SHORTS_KEY = 'ycn.shorts';
+const SHORTS_MODES = ['hide', 'show', 'only'];
 const VIDEO_ID = /^[A-Za-z0-9_-]{11}$/;
 const CHANNEL_ID = /^UC[A-Za-z0-9_-]{22}$/;
 
@@ -20,6 +23,7 @@ const $ = (id) => document.getElementById(id);
 let data = null;
 let channelsById = new Map();
 let shown = PAGE_SIZE;
+let hasShorts = false;
 
 // Removed videos: video ID -> time removed (ms).
 let removed = new Map();
@@ -230,9 +234,17 @@ function hideToast() {
 
 // ---------- rendering ----------
 
-function videoMatches(video, query, channelId, hideMuted, showRemoved) {
+// Without any shorts in the data the filter does nothing, so a stored "only"
+// must not hide everything.
+function shortsMode() {
+  return hasShorts ? $('shorts-filter').value : 'hide';
+}
+
+function videoMatches(video, query, channelId, hideMuted, showRemoved, shorts) {
   const channel = channelsById.get(video.c);
   if (!showRemoved && removed.has(video.id)) return false;
+  if (shorts === 'hide' && video.s) return false;
+  if (shorts === 'only' && !video.s) return false;
   if (channelId === 'manual') {
     if (video.c !== null) return false;
   } else if (channelId && String(video.c) !== channelId) {
@@ -250,18 +262,21 @@ function renderVideos() {
   const showRemoved = $('show-removed').checked;
   const thumbs = $('thumbs').checked;
 
-  const matches = data.videos.filter((v) => videoMatches(v, query, channelId, hideMuted, showRemoved));
+  const shorts = shortsMode();
+
+  const matches = data.videos.filter((v) => videoMatches(v, query, channelId, hideMuted, showRemoved, shorts));
   const visible = matches.slice(0, shown);
   const remaining = data.videos.filter((v) => !removed.has(v.id)).length;
   const removedCount = data.videos.length - remaining;
+  const unremoved = data.videos.filter((v) => !removed.has(v.id) && videoMatches(v, '', '', false, false, shorts)).length;
 
-  const filtered = query || channelId || hideMuted;
+  const filtered = query || channelId || hideMuted || shorts === 'only';
   let summary = filtered
     ? `${matches.length.toLocaleString()} matching videos`
     : `${matches.length.toLocaleString()} videos`;
   if (removedCount > 0) summary += ` · ${removedCount.toLocaleString()} removed${showRemoved ? ' (shown faded)' : ''}`;
   $('video-summary').textContent = summary;
-  $('count-videos').textContent = remaining.toLocaleString();
+  $('count-videos').textContent = unremoved.toLocaleString();
 
   const list = $('video-list');
   list.replaceChildren();
@@ -305,7 +320,7 @@ function renderVideo(video, thumbs) {
   const published = new Date(video.p);
   const channel = channelsById.get(video.c);
   const validId = VIDEO_ID.test(video.id);
-  const href = validId ? `https://www.youtube.com/watch?v=${video.id}` : undefined;
+  const href = validId ? `https://www.youtube.com/${video.s ? 'shorts/' : 'watch?v='}${video.id}` : undefined;
   const isRemoved = removed.has(video.id);
 
   return el('div', { class: isRemoved ? 'video removed' : 'video' },
@@ -318,6 +333,7 @@ function renderVideo(video, thumbs) {
         el('div', { class: 'video-meta' },
           `${channel?.name ?? video.a ?? 'Unknown channel'} · ${timeFormat.format(published)}`,
           channel?.muted ? el('span', { class: 'badge', text: 'muted' }) : null,
+          video.s ? el('span', { class: 'badge', text: 'short' }) : null,
           isRemoved ? el('span', { class: 'badge', text: 'removed' }) : null,
         ),
       ),
@@ -426,6 +442,13 @@ function start(decrypted, removedState) {
     select.append(el('option', { value: 'manual', text: 'Added manually' }));
   }
 
+  hasShorts = data.videos.some((v) => v.s);
+  if (hasShorts) {
+    const stored = storageGet(SHORTS_KEY);
+    $('shorts-filter').value = SHORTS_MODES.includes(stored) ? stored : 'hide';
+    $('shorts-filter').hidden = false;
+  }
+
   $('count-channels').textContent = data.channels.length.toLocaleString();
   $('updated').textContent = `Updated ${timeAgo(new Date(data.generatedAt))}`;
   $('updated').title = fullFormat.format(new Date(data.generatedAt));
@@ -481,7 +504,11 @@ document.addEventListener('DOMContentLoaded', () => {
     if (data) renderVideos();
   });
 
-  for (const id of ['search', 'channel-filter', 'hide-muted', 'show-removed']) {
+  $('shorts-filter').addEventListener('change', (event) => {
+    storageSet(SHORTS_KEY, event.target.value);
+  });
+
+  for (const id of ['search', 'channel-filter', 'shorts-filter', 'hide-muted', 'show-removed']) {
     $(id).addEventListener('input', () => {
       shown = PAGE_SIZE;
       renderVideos();
