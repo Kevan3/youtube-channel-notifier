@@ -41,9 +41,7 @@ describe('FetchRssFeed', function (): void {
             ->and((string) $result->entry->summary)->toBe('Video description');
     });
 
-    it('returns null when the response fails', function (): void {
-        Log::shouldReceive('error')->once();
-
+    it('throws when the response fails', function (): void {
         $channel = Channel::factory()->create([
             'channel_id' => 'UC_x5XG1OV2P6uZZ5FSM9Ttw',
         ]);
@@ -52,10 +50,45 @@ describe('FetchRssFeed', function (): void {
             'https://www.youtube.com/feeds/videos.xml*' => Http::response(null, 500),
         ]);
 
-        $action = new FetchRssFeed;
-        $result = $action->execute($channel);
+        expect(fn () => (new FetchRssFeed)->execute($channel))->toThrow(RuntimeException::class);
+    });
 
-        expect($result)->toBeNull();
+    it('throws when the connection fails', function (): void {
+        $channel = Channel::factory()->create([
+            'channel_id' => 'UC_x5XG1OV2P6uZZ5FSM9Ttw',
+        ]);
+
+        Http::fake(fn () => Http::failedConnection());
+
+        expect(fn () => (new FetchRssFeed)->execute($channel))->toThrow(RuntimeException::class);
+    });
+
+    it('returns null without failing when the feed is not found', function (): void {
+        Log::shouldReceive('info')->once();
+
+        $channel = Channel::factory()->create([
+            'channel_id' => 'UC_x5XG1OV2P6uZZ5FSM9Ttw',
+        ]);
+
+        Http::fake([
+            'https://www.youtube.com/feeds/videos.xml*' => Http::response(null, 404),
+        ]);
+
+        expect((new FetchRssFeed)->execute($channel, true))->toBeNull();
+    });
+
+    it('builds the Shorts feed URL when asked for shorts', function (): void {
+        $channel = Channel::factory()->create([
+            'channel_id' => 'UC_x5XG1OV2P6uZZ5FSM9Ttw',
+        ]);
+
+        Http::fake([
+            '*' => Http::response('<feed></feed>', 200),
+        ]);
+
+        (new FetchRssFeed)->execute($channel, true);
+
+        Http::assertSent(fn ($request) => $request->url() === 'https://www.youtube.com/feeds/videos.xml?playlist_id=UUSH_x5XG1OV2P6uZZ5FSM9Ttw');
     });
 
     it('returns null when no videos are found in the feed', function (): void {

@@ -186,6 +186,21 @@ return [
 
     /*
      * -------------------------------------------------------------------------
+     * YouTube Shorts
+     * -------------------------------------------------------------------------
+     *
+     * This value determines how YouTube Shorts are handled when checking
+     * channels for new videos. Shorts come from a separate feed, so including
+     * them means one extra feed request per channel on every check.
+     *
+     * You can set this in your ".env" file using SHORTS.
+     * Supported values: 'exclude' (default), 'include' and 'only'.
+     *
+     */
+    'shorts' => env('SHORTS', 'exclude'),
+
+    /*
+     * -------------------------------------------------------------------------
      * User Language/Locale
      * -------------------------------------------------------------------------
      *

@@ -30,6 +30,7 @@ class VideoFactory extends Factory
             'description' => $this->generateRealisticVideoDescription(),
             'published_at' => fake()->dateTimeBetween('-1 year', 'now'),
             'channel_id' => Channel::factory(), // Automatically associate a video with a new channel
+            'is_short' => false,
         ];
     }
 

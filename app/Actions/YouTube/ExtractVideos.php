@@ -24,9 +24,10 @@ class ExtractVideos
      *
      * @param  SimpleXMLElement  $rssData  The RSS feed data.
      * @param  Channel  $channel  The channel to which the videos belong.
+     * @param  bool  $isShort  Whether the feed is the channel's Shorts feed.
      * @return array<int, array<string, mixed>> An array of new videos.
      */
-    public function execute(SimpleXMLElement $rssData, Channel $channel): array
+    public function execute(SimpleXMLElement $rssData, Channel $channel, bool $isShort = false): array
     {
         if (! isset($rssData->entry) || count($rssData->entry) === 0) {
             return [];
@@ -40,7 +41,7 @@ class ExtractVideos
 
         // Videos added manually without a channel belong to this channel once it
         // shows up in its feed; adopt them so they aren't inserted a second time.
-        Video::whereNull('channel_id')->whereIn('video_id', $feedVideoIds)->update(['channel_id' => $channel->id]);
+        Video::whereNull('channel_id')->whereIn('video_id', $feedVideoIds)->update(['channel_id' => $channel->id, 'is_short' => $isShort]);
 
         // Check every channel: video IDs are unique across the whole table.
         $existingVideoIds = Video::whereIn('video_id', $feedVideoIds)->pluck('video_id')->toArray();
@@ -75,7 +76,7 @@ class ExtractVideos
                 continue;
             }
 
-            $newVideos[] = $this->createVideoData($channel, $videoId, $title, $description, $publishedAt);
+            $newVideos[] = $this->createVideoData($channel, $videoId, $title, $description, $publishedAt, $isShort);
         }
 
         if ($newVideos === []) {
@@ -159,9 +160,10 @@ class ExtractVideos
      * @param  string  $videoId  The ID of the video.
      * @param  string  $title  The title of the video.
      * @param  DateTimeInterface  $publishedAt  The date the video was published.
+     * @param  bool  $isShort  Whether the video is a Short.
      * @return array<string, mixed> The created video data.
      */
-    private function createVideoData(Channel $channel, string $videoId, string $title, ?string $description, DateTimeInterface $publishedAt): array
+    private function createVideoData(Channel $channel, string $videoId, string $title, ?string $description, DateTimeInterface $publishedAt, bool $isShort): array
     {
         return [
             'video_id' => $videoId,
@@ -169,6 +171,7 @@ class ExtractVideos
             'description' => $description,
             'published_at' => $publishedAt,
             'channel_id' => $channel->id,
+            'is_short' => $isShort,
             'created_at' => Date::now(),
             'updated_at' => Date::now(),
         ];

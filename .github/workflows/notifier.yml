@@ -19,6 +19,8 @@ name: Notifier
 # mailer and is discarded; no webhook URLs are configured.
 #
 # Required secrets:  YCN_DB_PASSPHRASE, YCN_PAGE_PASSPHRASE (different, 20+ chars)
+# Optional variable: YCN_SHORTS (exclude, include or only; default include, so the
+#                    page's Shorts filter has Shorts to work with)
 #
 # Settings > Pages > Source must be set to "GitHub Actions".
 
@@ -156,6 +158,8 @@ jobs:
 
       - name: Configure environment
         if: steps.setup.outputs.ready == 'true'
+        env:
+          SHORTS: ${{ vars.YCN_SHORTS || 'include' }}
         run: |
           {
             echo "APP_ENV=production"
@@ -165,6 +169,7 @@ jobs:
             echo "LOG_LEVEL=info"
             # Notifications are disabled: mail is kept in memory and discarded.
             echo "MAIL_MAILER=array"
+            echo "SHORTS=$SHORTS"
             echo "APP_KEY="
           } > .env
           php artisan key:generate --force --no-interaction --quiet

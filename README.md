@@ -304,6 +304,22 @@ By populating `WEBHOOK_POST_URL` in your `.env`, the notifier will send a POST r
 }
 ```
 
+### YouTube Shorts
+
+Shorts are ignored by default. Set `SHORTS` in your `.env` file to change that:
+
+```env
+SHORTS=include
+```
+
+- `exclude` (default): only regular videos.
+- `include`: regular videos and Shorts. This makes 2 feed requests per channel on every check instead of 1.
+- `only`: Shorts only.
+
+Shorts are marked in the database (`is_short`). If a feed request fails, that channel is skipped for the run and tried again on the next check, so nothing is missed.
+
+On GitHub Actions the setting comes from the `YCN_SHORTS` repository variable (Settings > Secrets and variables > Actions > Variables), which defaults to `include`. The Pages video list then has a Shorts filter (Hide shorts, Show shorts, Only shorts; hidden by default) that appears once there are Shorts in the list.
+
 ### Weekly Notification Emails
 
 You can enable weekly summary emails to receive a digest of all new videos from your tracked channels. Set the following in your `.env` file:
@@ -394,7 +410,7 @@ There are no plans to support platforms other than YouTube.
 Please create an issue in the repository and I'll get back to you.
 
 ### What about shorts?
-Shorts are filtered automatically where YouTube's RSS feeds allow it.
+Shorts are excluded by default and can be included or tracked on their own with the `SHORTS` setting (see "YouTube Shorts" above).
 
 ### How do I set my timezone?
 You can set your timezone in the `.env` file using the `USER_TIMEZONE` variable. You can find a list of supported timezones in the [PHP documentation](https://www.php.net/manual/en/timezones.php).

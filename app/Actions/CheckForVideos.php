@@ -7,7 +7,10 @@ namespace App\Actions;
 use App\Actions\YouTube\ExtractVideos;
 use App\Actions\YouTube\FetchRssFeed;
 use App\Actions\YouTube\ProcessVideos;
+use App\Enums\ShortsMode;
 use App\Models\Channel;
+use Illuminate\Support\Facades\Log;
+use RuntimeException;
 use SimpleXMLElement;
 
 /**
@@ -44,15 +47,29 @@ class CheckForVideos
      */
     public function execute(Channel $channel): void
     {
-        $rssData = $this->fetchRssFeed->execute($channel);
+        // Fetch every feed first. If any fails, skip the whole channel: moving
+        // last_checked_at forward would permanently lose the failed feed's videos.
+        $feeds = [];
 
-        if (! $rssData instanceof SimpleXMLElement) {
+        try {
+            foreach (ShortsMode::current()->feeds() as $isShort) {
+                $feeds[] = [$isShort, $this->fetchRssFeed->execute($channel, $isShort)];
+            }
+        } catch (RuntimeException $e) {
+            Log::error($e->getMessage());
+
             return;
         }
 
-        $newVideos = $this->extractVideos->execute($rssData, $channel);
+        $newVideos = [];
 
-        if (empty($newVideos)) {
+        foreach ($feeds as [$isShort, $rssData]) {
+            if ($rssData instanceof SimpleXMLElement) {
+                $newVideos = [...$newVideos, ...$this->extractVideos->execute($rssData, $channel, $isShort)];
+            }
+        }
+
+        if ($newVideos === []) {
             return;
         }
 

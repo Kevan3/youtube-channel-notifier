@@ -251,3 +251,16 @@ it('keeps video IDs unique', function (): void {
     expect(fn () => Video::factory()->create(['video_id' => 'dQw4w9WgXcQ', 'channel_id' => null]))
         ->toThrow(UniqueConstraintViolationException::class);
 });
+
+it('flags /shorts/ URLs as shorts and other inputs as regular videos', function (string $input, bool $expected): void {
+    fakeYouTube();
+
+    $video = (new AddVideo)->execute($input);
+
+    expect($video->is_short)->toBe($expected);
+})->with([
+    'shorts URL' => ['https://www.youtube.com/shorts/dQw4w9WgXcQ', true],
+    'shorts URL without scheme' => ['youtube.com/shorts/dQw4w9WgXcQ', true],
+    'watch URL' => ['https://www.youtube.com/watch?v=dQw4w9WgXcQ', false],
+    'bare ID' => ['dQw4w9WgXcQ', false],
+]);

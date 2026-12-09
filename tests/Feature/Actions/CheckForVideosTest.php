@@ -558,3 +558,84 @@ describe('DateHandling', function (): void {
             ->and($video->published_at->timezone->getName())->toBe('UTC');
     });
 });
+
+describe('Shorts', function (): void {
+    function shortsFeed(string $id, string $title): string
+    {
+        return "<feed><entry><id>yt:video:{$id}</id><title>{$title}</title><published>2025-01-01T00:00:00+00:00</published></entry></feed>";
+    }
+
+    $longUrl = 'https://www.youtube.com/feeds/videos.xml?playlist_id=UULF_x5XG1OV2P6uZZ5FSM9Ttw';
+    $shortUrl = 'https://www.youtube.com/feeds/videos.xml?playlist_id=UUSH_x5XG1OV2P6uZZ5FSM9Ttw';
+
+    beforeEach(function (): void {
+        Mail::fake();
+        $this->channel = Channel::factory()->create([
+            'channel_id' => 'UC_x5XG1OV2P6uZZ5FSM9Ttw',
+            'last_checked_at' => Date::parse('2024-12-31 00:00:00'),
+        ]);
+    });
+
+    it('only requests the long-form feed when excluding shorts', function () use ($longUrl, $shortUrl): void {
+        config(['app.shorts' => 'exclude']);
+        Http::fake([$longUrl => Http::response(shortsFeed('longvideo01', 'Long'), 200)]);
+
+        (new CheckForVideos)->execute($this->channel);
+
+        Http::assertSentCount(1);
+        Http::assertNotSent(fn ($request) => $request->url() === $shortUrl);
+        expect(Video::where('video_id', 'longvideo01')->first()->is_short)->toBeFalse();
+    });
+
+    it('only requests the shorts feed in only mode', function () use ($longUrl, $shortUrl): void {
+        config(['app.shorts' => 'only']);
+        Http::fake([$shortUrl => Http::response(shortsFeed('shortvideo1', 'Short'), 200)]);
+
+        (new CheckForVideos)->execute($this->channel);
+
+        Http::assertSentCount(1);
+        Http::assertNotSent(fn ($request) => $request->url() === $longUrl);
+        expect(Video::where('video_id', 'shortvideo1')->first()->is_short)->toBeTrue();
+    });
+
+    it('requests both feeds and flags rows when including shorts', function () use ($longUrl, $shortUrl): void {
+        config(['app.shorts' => 'include']);
+        Http::fake([
+            $longUrl => Http::response(shortsFeed('longvideo01', 'Long'), 200),
+            $shortUrl => Http::response(shortsFeed('shortvideo1', 'Short'), 200),
+        ]);
+
+        (new CheckForVideos)->execute($this->channel);
+
+        Http::assertSentCount(2);
+        expect(Video::where('video_id', 'longvideo01')->first()->is_short)->toBeFalse()
+            ->and(Video::where('video_id', 'shortvideo1')->first()->is_short)->toBeTrue();
+    });
+
+    it('still stores long-form videos when the shorts feed is a 404', function () use ($longUrl, $shortUrl): void {
+        config(['app.shorts' => 'include']);
+        Http::fake([
+            $longUrl => Http::response(shortsFeed('longvideo01', 'Long'), 200),
+            $shortUrl => Http::response(null, 404),
+        ]);
+
+        (new CheckForVideos)->execute($this->channel);
+
+        expect(Video::count())->toBe(1)
+            ->and($this->channel->fresh()->last_checked_at->gt(Date::parse('2024-12-31')))->toBeTrue();
+    });
+
+    it('stores nothing and keeps last_checked_at when either feed fails', function (string $failing): void {
+        config(['app.shorts' => 'include']);
+        $ok = fn (string $id) => Http::response(shortsFeed($id, 'Title'), 200);
+        Http::fake([
+            'https://www.youtube.com/feeds/videos.xml?playlist_id=UULF*' => $failing === 'long' ? Http::response(null, 500) : $ok('longvideo01'),
+            'https://www.youtube.com/feeds/videos.xml?playlist_id=UUSH*' => $failing === 'short' ? Http::response(null, 500) : $ok('shortvideo1'),
+        ]);
+
+        (new CheckForVideos)->execute($this->channel);
+
+        expect(Video::count())->toBe(0)
+            ->and($this->channel->fresh()->last_checked_at->toDateTimeString())->toBe('2024-12-31 00:00:00');
+    })->with(['long', 'short']);
+});
