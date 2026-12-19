@@ -183,9 +183,21 @@ jobs:
           }
 
           mkdir -p "$DATA_DIR"
-          if git ls-remote --exit-code --heads "$REMOTE" "$DATA_BRANCH" > /dev/null; then
-            git clone --quiet --depth 1 --branch "$DATA_BRANCH" "$REMOTE" "$DATA_DIR"
-          fi
+          # Only a confirmed-missing branch (exit code 2) means a first run.
+          # Any other failure (e.g. a network timeout) must abort: starting
+          # empty here would get saved over the real data at the end.
+          set +e
+          git ls-remote --exit-code --heads "$REMOTE" "$DATA_BRANCH" > /dev/null
+          found=$?
+          set -e
+          case "$found" in
+            0) git clone --quiet --depth 1 --branch "$DATA_BRANCH" "$REMOTE" "$DATA_DIR" ;;
+            2) echo "No data branch yet." ;;
+            *)
+              echo "::error::Could not reach the repository to restore data (git exit code $found). Aborting so saved data is not overwritten."
+              exit 1
+              ;;
+          esac
 
           if [ -f "$DATA_DIR/database.sqlite.enc" ]; then
             decrypt "$DATA_DIR/database.sqlite.enc" "$DB_FILE"
