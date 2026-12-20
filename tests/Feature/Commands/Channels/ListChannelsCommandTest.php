@@ -17,7 +17,7 @@ it('displays a list of channels', function (): void {
 
     $this->artisan(ListChannelsCommand::class)
         ->expectsTable([
-            'Name', 'Videos Stored', 'Last Video Grabbed', 'Last Notification', 'Channel URL', 'Muted', 'Note',
+            'Name', 'Videos Stored', 'Last Video Grabbed', 'Last Notification', 'Channel URL', 'Muted', 'Include Words', 'Note',
         ], $channels->map(function (Channel $channel) {
             $latestNotifiedVideo = $channel->videos()
                 ->whereNotNull('notified_at')
@@ -31,6 +31,7 @@ it('displays a list of channels', function (): void {
                 $latestNotifiedVideo?->notified_at?->setTimezone(config('app.user_timezone'))->diffForHumans() ?? '—',
                 $channel->getChannelUrl(),
                 $channel->isMuted() ? '✔' : '✘',
+                '—',
                 $channel->note ?? '—',
             ];
         })->toArray());
@@ -39,7 +40,7 @@ it('displays a list of channels', function (): void {
 it('displays an empty table when no channels exist', function (): void {
     $this->artisan(ListChannelsCommand::class)
         ->expectsTable([
-            'Name', 'Videos Stored', 'Last Video Grabbed', 'Last Notification', 'Channel URL', 'Muted', 'Note',
+            'Name', 'Videos Stored', 'Last Video Grabbed', 'Last Notification', 'Channel URL', 'Muted', 'Include Words', 'Note',
         ], []);
 });
 
@@ -49,7 +50,7 @@ it('shows muted status correctly for muted and unmuted channels', function (): v
 
     $this->artisan(ListChannelsCommand::class)
         ->expectsTable([
-            'Name', 'Videos Stored', 'Last Video Grabbed', 'Last Notification', 'Channel URL', 'Muted', 'Note',
+            'Name', 'Videos Stored', 'Last Video Grabbed', 'Last Notification', 'Channel URL', 'Muted', 'Include Words', 'Note',
         ], [
             [
                 $mutedChannel->name,
@@ -58,6 +59,7 @@ it('shows muted status correctly for muted and unmuted channels', function (): v
                 '—',
                 $mutedChannel->getChannelUrl(),
                 '✔',
+                '—',
                 $mutedChannel->note ?? '—',
             ],
             [
@@ -67,6 +69,7 @@ it('shows muted status correctly for muted and unmuted channels', function (): v
                 '—',
                 $unmutedChannel->getChannelUrl(),
                 '✘',
+                '—',
                 $unmutedChannel->note ?? '—',
             ],
         ]);
@@ -90,7 +93,7 @@ it('orders channels by most recently created', function (): void {
 
     $this->artisan(ListChannelsCommand::class)
         ->expectsTable([
-            'Name', 'Videos Stored', 'Last Video Grabbed', 'Last Notification', 'Channel URL', 'Muted', 'Note',
+            'Name', 'Videos Stored', 'Last Video Grabbed', 'Last Notification', 'Channel URL', 'Muted', 'Include Words', 'Note',
         ], [
             [
                 $newChannel->name,
@@ -99,6 +102,7 @@ it('orders channels by most recently created', function (): void {
                 '—',
                 $newChannel->getChannelUrl(),
                 $newChannel->isMuted() ? '✔' : '✘',
+                '—',
                 $newChannel->note ?? '—',
             ],
             [
@@ -108,6 +112,7 @@ it('orders channels by most recently created', function (): void {
                 '—',
                 $middleChannel->getChannelUrl(),
                 $middleChannel->isMuted() ? '✔' : '✘',
+                '—',
                 $middleChannel->note ?? '—',
             ],
             [
@@ -117,6 +122,7 @@ it('orders channels by most recently created', function (): void {
                 '—',
                 $oldChannel->getChannelUrl(),
                 $oldChannel->isMuted() ? '✔' : '✘',
+                '—',
                 $oldChannel->note ?? '—',
             ],
         ]);
@@ -148,7 +154,7 @@ it('displays last notification correctly when videos have notified_at timestamps
 
     $this->artisan(ListChannelsCommand::class)
         ->expectsTable([
-            'Name', 'Videos Stored', 'Last Video Grabbed', 'Last Notification', 'Channel URL', 'Muted', 'Note',
+            'Name', 'Videos Stored', 'Last Video Grabbed', 'Last Notification', 'Channel URL', 'Muted', 'Include Words', 'Note',
         ], [
             [
                 $channel->name,
@@ -157,6 +163,7 @@ it('displays last notification correctly when videos have notified_at timestamps
                 $latestNotifiedVideo->notified_at?->setTimezone(config('app.user_timezone'))->diffForHumans() ?? '—',
                 $channel->getChannelUrl(),
                 $channel->isMuted() ? '✔' : '✘',
+                '—',
                 $channel->note ?? '—',
             ],
         ]);
@@ -171,7 +178,7 @@ it('displays em dash when no videos have been notified', function (): void {
 
     $this->artisan(ListChannelsCommand::class)
         ->expectsTable([
-            'Name', 'Videos Stored', 'Last Video Grabbed', 'Last Notification', 'Channel URL', 'Muted', 'Note',
+            'Name', 'Videos Stored', 'Last Video Grabbed', 'Last Notification', 'Channel URL', 'Muted', 'Include Words', 'Note',
         ], [
             [
                 $channel->name,
@@ -180,6 +187,7 @@ it('displays em dash when no videos have been notified', function (): void {
                 '—',
                 $channel->getChannelUrl(),
                 $channel->isMuted() ? '✔' : '✘',
+                '—',
                 $channel->note ?? '—',
             ],
         ]);
@@ -192,7 +200,7 @@ it('displays note content when channel has a note', function (): void {
 
     $this->artisan(ListChannelsCommand::class)
         ->expectsTable([
-            'Name', 'Videos Stored', 'Last Video Grabbed', 'Last Notification', 'Channel URL', 'Muted', 'Note',
+            'Name', 'Videos Stored', 'Last Video Grabbed', 'Last Notification', 'Channel URL', 'Muted', 'Include Words', 'Note',
         ], [
             [
                 $channel->name,
@@ -201,6 +209,7 @@ it('displays note content when channel has a note', function (): void {
                 '—',
                 $channel->getChannelUrl(),
                 $channel->isMuted() ? '✔' : '✘',
+                '—',
                 'This is a test note',
             ],
         ]);
@@ -215,7 +224,7 @@ it('displays em dash when channel has no note', function (): void {
 
     $this->artisan(ListChannelsCommand::class)
         ->expectsTable([
-            'Name', 'Videos Stored', 'Last Video Grabbed', 'Last Notification', 'Channel URL', 'Muted', 'Note',
+            'Name', 'Videos Stored', 'Last Video Grabbed', 'Last Notification', 'Channel URL', 'Muted', 'Include Words', 'Note',
         ], [
             [
                 $channel->name,
@@ -225,8 +234,29 @@ it('displays em dash when channel has no note', function (): void {
                 $channel->getChannelUrl(),
                 $channel->isMuted() ? '✔' : '✘',
                 '—',
+                '—',
             ],
         ]);
 
     $this->assertNull($channel->note);
+});
+
+it('displays include words when a channel has them', function (): void {
+    $channel = Channel::factory()->create(['include_words' => ['minecraft', 'hardcore']]);
+
+    $this->artisan(ListChannelsCommand::class)
+        ->expectsTable([
+            'Name', 'Videos Stored', 'Last Video Grabbed', 'Last Notification', 'Channel URL', 'Muted', 'Include Words', 'Note',
+        ], [
+            [
+                $channel->name,
+                0,
+                $channel->last_checked_at?->setTimezone(config('app.user_timezone'))->diffForHumans() ?? '—',
+                '—',
+                $channel->getChannelUrl(),
+                $channel->isMuted() ? '✔' : '✘',
+                'minecraft, hardcore',
+                $channel->note ?? '—',
+            ],
+        ]);
 });
