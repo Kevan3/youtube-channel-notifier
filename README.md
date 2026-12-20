@@ -366,6 +366,26 @@ php artisan channels:include "Channel Name"
 
 After setting words, the command offers to delete that channel's existing videos that don't match (default: no).
 
+The command can also run without prompts, which is what the GitHub Actions workflow uses:
+
+```bash
+# Add words (already-present words are skipped, not case-sensitive)
+php artisan channels:include "Channel Name" --add="minecraft, hardcore"
+
+# Remove words (words that aren't set only produce a warning)
+php artisan channels:include "Channel Name" --remove="hardcore"
+
+# Remove all include words (the channel keeps every video again)
+php artisan channels:include "Channel Name" --clear
+
+# Also delete the channel's existing videos that don't match (no confirmation)
+php artisan channels:include "Channel Name" --add="minecraft" --prune
+```
+
+`--add` and `--remove` can be combined (remove runs first); `--clear` can't be combined with either. Without `--prune`, existing non-matching videos are kept and the command says how many. `channels:list` shows each channel's include words.
+
+On GitHub Actions, run the Notifier workflow with `add-include-words` or `remove-include-words` (channel label in `name`, words separated by `,` in `words`), `clear-include-words`, or `list-include-words`. Tick `prune` to also delete the channel's existing videos that don't match.
+
 Each excluded word contains:
 - `word`: The term to filter by (case-sensitive matching)
 

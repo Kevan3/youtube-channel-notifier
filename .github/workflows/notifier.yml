@@ -47,9 +47,13 @@ on:
           - add-excluded-word
           - remove-excluded-word
           - list-excluded-words
+          - add-include-words
+          - remove-include-words
+          - clear-include-words
+          - list-include-words
           - stats
       name:
-        description: Channel label (add / remove / mute) or word (excluded words)
+        description: Channel label (add / remove / mute / include words) or word (excluded words)
         required: false
       url:
         description: Channel URL or @handle (add-channel only)
@@ -65,6 +69,13 @@ on:
         required: false
       muted:
         description: Add the channel(s) muted (add-channel / import-channels)
+        type: boolean
+        default: false
+      words:
+        description: Words separated by , (add/remove-include-words only)
+        required: false
+      prune:
+        description: Delete the channel's existing videos that don't match (include words)
         type: boolean
         default: false
 
@@ -232,14 +243,20 @@ jobs:
           INPUT_CHANNELS="$(read_input channels)"
           INPUT_VIDEOS="$(read_input videos)"
           INPUT_MUTED="$(read_input muted)"
-          for value in "$INPUT_NAME" "$INPUT_URL" "$INPUT_CHANNEL_ID" "$INPUT_CHANNELS" "$INPUT_VIDEOS"; do
+          INPUT_WORDS="$(read_input words)"
+          INPUT_PRUNE="$(read_input prune)"
+          for value in "$INPUT_NAME" "$INPUT_URL" "$INPUT_CHANNEL_ID" "$INPUT_CHANNELS" "$INPUT_VIDEOS" "$INPUT_WORDS"; do
             if [ -n "$value" ]; then echo "::add-mask::$value"; fi
           done
           # Mask each ;-separated entry on its own too, not just the whole list.
           while IFS= read -r entry; do
             echo "::add-mask::$entry"
           done < <(split_entries "$INPUT_CHANNELS"; split_entries "$INPUT_VIDEOS")
-          export INPUT_NAME INPUT_URL INPUT_CHANNEL_ID INPUT_CHANNELS INPUT_VIDEOS INPUT_MUTED
+          # Same for the ,-separated words.
+          while IFS= read -r entry; do
+            echo "::add-mask::$entry"
+          done < <(printf '%s\n' "$INPUT_WORDS" | tr ',' '\n' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//' | grep -v '^$' || true)
+          export INPUT_NAME INPUT_URL INPUT_CHANNEL_ID INPUT_CHANNELS INPUT_VIDEOS INPUT_MUTED INPUT_WORDS INPUT_PRUNE
 
           case "$COMMAND" in
             list-*|stats) writes=false ;;
@@ -249,6 +266,13 @@ jobs:
           require_name() {
             if [ -z "$INPUT_NAME" ]; then
               echo "The 'name' input is required for $COMMAND."
+              exit 1
+            fi
+          }
+
+          require_words() {
+            if [ -z "$INPUT_WORDS" ]; then
+              echo "Provide 'words' for $COMMAND."
               exit 1
             fi
           }
@@ -361,6 +385,44 @@ jobs:
               remove-excluded-word)
                 require_name
                 php artisan excluded-words:remove "$INPUT_NAME" --no-interaction
+                ;;
+
+              add-include-words)
+                require_name
+                require_words
+                prune_flag=()
+                if [ "$INPUT_PRUNE" = true ]; then prune_flag=(--prune); fi
+                php artisan channels:include "$INPUT_NAME" --add="$INPUT_WORDS" "${prune_flag[@]}" --no-interaction
+                ;;
+
+              remove-include-words)
+                require_name
+                require_words
+                prune_flag=()
+                if [ "$INPUT_PRUNE" = true ]; then prune_flag=(--prune); fi
+                php artisan channels:include "$INPUT_NAME" --remove="$INPUT_WORDS" "${prune_flag[@]}" --no-interaction
+                ;;
+
+              clear-include-words)
+                require_name
+                php artisan channels:include "$INPUT_NAME" --clear --no-interaction
+                ;;
+
+              list-include-words)
+                # shellcheck disable=SC2016 # PHP code: single quotes on purpose
+                php -r "$boot"'
+                  $found = false;
+                  foreach (App\Models\Channel::orderBy("name")->get() as $channel) {
+                      $words = $channel->getIncludeWords();
+                      if ($words !== []) {
+                          $found = true;
+                          echo $channel->name.": ".implode(", ", $words)."\n";
+                      }
+                  }
+                  if (! $found) {
+                      echo "No channels have include words.\n";
+                  }
+                '
                 ;;
 
               list-channels)       php artisan channels:list --no-interaction ;;
